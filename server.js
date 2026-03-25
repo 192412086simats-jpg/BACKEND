@@ -20,13 +20,17 @@ let latestData = {
 };
 
 // -------- TWILIO --------
-const twilioClient = twilio(
-  process.env.TWILIO_SID,
-  process.env.TWILIO_AUTH
-);
+const twilioClient = process.env.TWILIO_SID
+  ? twilio(process.env.TWILIO_SID, process.env.TWILIO_AUTH)
+  : null;
 
 async function sendSMS(message) {
   try {
+    if (!twilioClient) {
+      console.log("⚠️ Twilio not configured");
+      return;
+    }
+
     await twilioClient.messages.create({
       body: message,
       from: process.env.TWILIO_PHONE,
@@ -50,16 +54,20 @@ let lastDataTime = Date.now();
 
 // -------- MQTT CONNECT --------
 const client = mqtt.connect(
-  "mqtts://l2211724.ala.asia-southeast1.emqxsl.com:8883",
+  process.env.MQTT_URL || "mqtts://l2211724.ala.asia-southeast1.emqxsl.com:8883",
   {
-    username: "esp8266",
-    password: "Esp8266@123",
+    username: process.env.MQTT_USER || "esp8266",
+    password: process.env.MQTT_PASS || "Esp8266@123",
   }
 );
 
 client.on("connect", () => {
   console.log("✅ MQTT Connected");
   client.subscribe("smart/agriculture");
+});
+
+client.on("error", (err) => {
+  console.log("❌ MQTT Error:", err.message);
 });
 
 // -------- MESSAGE --------
@@ -118,7 +126,6 @@ client.on("message", async (topic, message) => {
 setInterval(async () => {
   const now = Date.now();
 
-  // If no data for 10 seconds → assume ESP disconnected
   if (now - lastDataTime > 10000 && lastState.online) {
     lastState.online = false;
 
@@ -129,7 +136,6 @@ setInterval(async () => {
     lastState.pump = 0;
   }
 
-  // If data comes again → ONLINE
   if (now - lastDataTime < 5000 && !lastState.online) {
     lastState.online = true;
 
@@ -149,7 +155,8 @@ app.get("/", (req, res) => {
 });
 
 // -------- START --------
-const PORT = 5000;
+const PORT = process.env.PORT || 5000;
+
 app.listen(PORT, () => {
-  console.log(`🚀 Server running on http://localhost:${PORT}`);
+  console.log(`🚀 Server running on port ${PORT}`);
 });
