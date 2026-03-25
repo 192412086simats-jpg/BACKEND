@@ -24,6 +24,11 @@ const twilioClient = process.env.TWILIO_SID
   ? twilio(process.env.TWILIO_SID, process.env.TWILIO_AUTH)
   : null;
 
+// 👉 multiple numbers support (comma separated in env)
+const ALERT_NUMBERS = process.env.ALERT_NUMBERS
+  ? process.env.ALERT_NUMBERS.split(",")
+  : [];
+
 async function sendSMS(message) {
   try {
     if (!twilioClient) {
@@ -31,11 +36,14 @@ async function sendSMS(message) {
       return;
     }
 
-    await twilioClient.messages.create({
-      body: message,
-      from: process.env.TWILIO_PHONE,
-      to: process.env.MY_PHONE,
-    });
+    for (const num of ALERT_NUMBERS) {
+      await twilioClient.messages.create({
+        body: message,
+        from: process.env.TWILIO_PHONE,
+        to: num.trim(),
+      });
+    }
+
     console.log("📩 SMS:", message);
   } catch (err) {
     console.log("❌ SMS Error:", err.message);
